@@ -5,7 +5,7 @@
  * Uses simple deep cloning for state snapshots.
  */
 
-import { cloneTable } from './data-model.js';
+import { cloneTable, tablesEqual } from './data-model.js';
 
 import type { TableData } from './data-model.js';
 
@@ -22,34 +22,6 @@ export interface DebouncedPush {
  */
 function snapshot(table: TableData): TableData {
     return cloneTable(table);
-}
-
-/**
- * Compares two table states for equality.
- */
-function tablesEqual(a: TableData, b: TableData): boolean {
-    // Compare header rows
-    if (a.headerRow.length !== b.headerRow.length) return false;
-    for (let i = 0; i < a.headerRow.length; i++) {
-        if (a.headerRow[i] !== b.headerRow[i]) return false;
-    }
-
-    // Compare data rows
-    if (a.dataRows.length !== b.dataRows.length) return false;
-    for (let i = 0; i < a.dataRows.length; i++) {
-        if (a.dataRows[i].length !== b.dataRows[i].length) return false;
-        for (let j = 0; j < a.dataRows[i].length; j++) {
-            if (a.dataRows[i][j] !== b.dataRows[i][j]) return false;
-        }
-    }
-
-    // Compare column alignments
-    if (a.columns.length !== b.columns.length) return false;
-    for (let i = 0; i < a.columns.length; i++) {
-        if (a.columns[i].alignment !== b.columns[i].alignment) return false;
-    }
-
-    return true;
 }
 
 /**

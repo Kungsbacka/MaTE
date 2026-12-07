@@ -267,7 +267,7 @@ interface ClipboardHandlerContext {
     getTable(): TableData;
     getSelection(): CellRange | NonContiguousSelection | null;
     getFocusedCell(): { row: number; col: number; } | null;
-    onTableChange(options?: { recalculateWidths?: boolean; }): void;
+    onTableChange(): void;
 }
 
 /**
@@ -369,7 +369,7 @@ export function createClipboardHandler(context: ClipboardHandlerContext): Clipbo
             const result = pasteCells(table, target.row, target.col, data, { expandTable: true });
 
             if (result.success) {
-                context.onTableChange({ recalculateWidths: true });
+                context.onTableChange();
             }
 
             return result;

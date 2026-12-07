@@ -122,6 +122,7 @@ export class TableEditorCore {
             undo: () => this.undo(),
             redo: () => this.redo(),
             paste: () => { void this.pasteTable(); },
+            fitColumns: () => this.fitColumns(),
             toggleAligned: () => this.toggleAligned()
         });
         this.toolbar.setState(this.getToolbarState());
@@ -160,6 +161,20 @@ export class TableEditorCore {
         this._aligned = !this._aligned;
         this.updateToolbarState();
         this.options.onAlignedChange?.(this._aligned);
+    }
+
+    /**
+     * Sizes the selected columns to their content, or all columns when none are
+     * selected. Widths are view state, so this is not an undo step. It also does
+     * not fire onContentResize, so the shell keeps its size and the grid
+     * scrolls instead.
+     */
+    fitColumns() {
+        const grid = this.grid;
+        if (!grid) return;
+        const selected = grid.getSelectedColumns();
+        grid.fitColumnWidths(selected.size > 0 ? selected : undefined);
+        grid.renderPreservingFocus();
     }
 
     /**
@@ -210,11 +225,18 @@ export class TableEditorCore {
         // step that precedes the paste rather than being dropped.
         this._debouncedPush.flush();
 
+        // The grid stores widths by column id. Giving the new columns the old
+        // ids by position keeps the current widths, so that only the user
+        // changes them.
+        const previousColumns = this.grid.getTable().columns;
+        table.columns.forEach((column, i) => {
+            if (i < previousColumns.length) column.id = previousColumns[i].id;
+        });
+
         this.table = table;
         this.grid.table = table;
         this.grid.clearSelection();
         this.grid.clearSortState();
-        this.grid.recalculateColumnWidths();
         this.grid.render();
 
         // Record the replacement on the existing history; undo restores the
@@ -441,26 +463,13 @@ export class TableEditorCore {
         if (!block) return;
         const { first, last } = block;
 
-        // The widths are stored by position, so they move with their columns;
-        // otherwise a moved column takes the width of the one it lands on.
-        const widths = grid.columnWidths;
-        const swapWidths = (a: number, b: number) => {
-            [widths[a], widths[b]] = [widths[b], widths[a]];
-        };
-
         // The neighbouring column travels across the block one swap at a time.
         if (direction === 'left') {
             if (first <= 0) return;
-            for (let c = first - 1; c <= last - 1; c++) {
-                moveColumn(table, c, 'right');
-                swapWidths(c, c + 1);
-            }
+            for (let c = first - 1; c <= last - 1; c++) moveColumn(table, c, 'right');
         } else {
             if (last >= getColumnCount(table) - 1) return;
-            for (let c = last + 1; c >= first + 1; c--) {
-                moveColumn(table, c, 'left');
-                swapWidths(c, c - 1);
-            }
+            for (let c = last + 1; c >= first + 1; c--) moveColumn(table, c, 'left');
         }
 
         const shift = direction === 'left' ? -1 : 1;
@@ -630,10 +639,7 @@ export class TableEditorCore {
                 return null;
             },
             getFocusedCell: () => grid.getFocusedCell(),
-            onTableChange: (options = {}) => {
-                if (options.recalculateWidths) {
-                    grid.recalculateColumnWidths();
-                }
+            onTableChange: () => {
                 this.pushUndoState();
                 // A cell paste/cut that lands on a fully selected cell is still
                 // "in" that cell as far as the user is concerned, so the

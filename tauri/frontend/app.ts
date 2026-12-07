@@ -69,6 +69,10 @@ export class TableApp {
 
         this.gridContainer = document.createElement('div');
         this.gridContainer.className = 'mte-grid-container app-grid';
+        // The grid fits its columns by measuring its rendered cells, and a
+        // detached element has no computed font. So the container must be in
+        // the document before the core mounts.
+        this.root.appendChild(this.gridContainer);
 
         this.core = new TableEditorCore(this.gridContainer, this.table, {
             onChange: () => this.updateStatus(),
@@ -82,8 +86,7 @@ export class TableApp {
         const toolbar = this.core.renderToolbar();
         this.injectExportControls();
 
-        this.root.appendChild(toolbar);
-        this.root.appendChild(this.gridContainer);
+        this.root.insertBefore(toolbar, this.gridContainer);
         this.root.appendChild(this.createFooter());
 
         void this.installCloseGuard();

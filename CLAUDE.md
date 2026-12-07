@@ -96,7 +96,11 @@ resize, in-cell keys) ≫ `table-editor-core.ts` 812 > `integration.ts` 447 >
 
 Widths are fitted to the content once, when the grid is created. After that only the
 **Fit columns** toolbar button (`TableEditorCore.fitColumns` → `GridUI.fitColumnWidths`)
-and dragging a column border change them. `GridUI` stores widths in a map keyed by
+and dragging a column border change them. The fit measures the text with canvas
+`measureText`, using the computed fonts of a rendered header cell and data cell, plus the
+input's CSS padding and `FIT_EXTRA_SPACE`. For this reason the grid container must be in
+the document before `TableEditorCore.mount()`; otherwise the fit does nothing and every
+column gets the default width. `GridUI` stores widths in a map keyed by
 `Column.id`, so a width follows its column through insert, delete, move and undo/redo.
 A new column gets `DEFAULT_COLUMN_WIDTH`. `replaceTable` (Paste table) copies the old ids
 onto the new columns by position, so the widths stay. Widths are not undo steps, and Fit

@@ -12,11 +12,12 @@ import {
     cycleColumnAlignment,
     cloneTable,
     sortByColumn,
-    addRow
+    addRow,
+    tablesEqual
 } from './data-model.js';
 import { t } from './i18n.js';
 
-import type { TableData } from './data-model.js';
+import type { Column, TableData } from './data-model.js';
 
 interface GridOptions {
     onChange?: (table: TableData) => void;
@@ -109,39 +110,35 @@ function getAlignmentIcon(alignment: 'left' | 'center' | 'right'): string {
     return ALIGN_ICONS[alignment] ?? ALIGN_ICONS.left;
 }
 
+/** Narrowest a column can be fitted or dragged to, in pixels. */
+const MIN_COLUMN_WIDTH = 60;
+
+/** Width of a column that has not been fitted or dragged, such as a newly inserted one. */
+const DEFAULT_COLUMN_WIDTH = 100;
+
+/** Widest a column can be fitted to, in pixels. Dragging can make it wider. */
+const MAX_COLUMN_WIDTH = 350;
+
 /**
- * Calculates optimal column widths based on content.
- * @returns Array of widths in pixels for each column
+ * Space a fitted column gets beyond the measured text and the cell input's own
+ * padding (read from CSS): the cell border, room for the caret, and rounding.
  */
-function calculateColumnWidths(table: TableData): number[] {
-    const MIN_WIDTH = 60;
-    const MAX_WIDTH = 350;
-    const CHAR_WIDTH = 8; // Approximate width per character in monospace font
-    const PADDING = 20; // Cell padding
+const FIT_EXTRA_SPACE = 4;
 
-    const colCount = getColumnCount(table);
-    const rowCount = getRowCount(table);
-    const widths = [];
+let measureContext: CanvasRenderingContext2D | null = null;
 
-    for (let c = 0; c < colCount; c++) {
-        let maxLength = 0;
+/** A shared 2D context, used only for `measureText`. */
+function getMeasureContext(): CanvasRenderingContext2D | null {
+    measureContext ??= document.createElement('canvas').getContext('2d');
+    return measureContext;
+}
 
-        // Check all cells in this column
-        for (let r = 0; r < rowCount; r++) {
-            const cellContent = getCell(table, r, c);
-            maxLength = Math.max(maxLength, cellContent.length);
-        }
-
-        // Calculate width based on content
-        let width = (maxLength * CHAR_WIDTH) + PADDING;
-
-        // Clamp to min/max
-        width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width));
-
-        widths.push(width);
-    }
-
-    return widths;
+/**
+ * The element's font as a canvas `font` string. Built from the longhands because
+ * the computed `font` shorthand is empty in some browsers.
+ */
+function canvasFont(style: CSSStyleDeclaration): string {
+    return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 }
 
 /** Distance from a scroll container's edge at which a drag-select starts scrolling it. */
@@ -208,7 +205,6 @@ export class GridUI {
      * Delete key like the other selections.
      */
     selectionRange: { startRow: number; startCol: number; endRow: number; endCol: number; } | null = null;
-    columnWidths: number[] = [];
     allSelected: boolean = false;
     sortState: { column: number; direction: SortState; } | null = null;
 
@@ -256,6 +252,13 @@ export class GridUI {
     /** Snapshot of dataRows before sorting, for restore on 'none' */
     private _preSortRows: string[][] | null = null;
     private _resizeState: { col: number; startX: number; startWidth: number; } | null = null;
+    /**
+     * Column widths in pixels, keyed by {@link Column.id} rather than position.
+     * This means that a width follows its column when columns are inserted,
+     * deleted or moved, and when undo/redo swaps in a snapshot. Entries for
+     * deleted columns are kept, because undo can bring the column back.
+     */
+    private _columnWidths = new Map<number, number>();
 
     constructor(container: HTMLElement, table: TableData, options: GridOptions = {}) {
         this.container = container;
@@ -271,7 +274,6 @@ export class GridUI {
         this.focusedCell = null;
         this.selectedColumns = new Set();
         this.selectedRows = new Set();
-        this.columnWidths = [];
         this.allSelected = false;
         this.sortState = null;
         this._lastClickedColumn = null;
@@ -299,6 +301,10 @@ export class GridUI {
         this.container.addEventListener('keydown', this._handleContainerKeyDown);
 
         this._setMode('select');
+        // The fit measures text with the fonts of the rendered cells, so the
+        // grid must be rendered once before it.
+        this.render();
+        this.fitColumnWidths();
         this.render();
     }
 
@@ -306,7 +312,7 @@ export class GridUI {
      * Checks if the table has been modified.
      */
     hasChanges(): boolean {
-        return JSON.stringify(this.table) !== JSON.stringify(this.originalTable);
+        return !tablesEqual(this.table, this.originalTable);
     }
 
     /**
@@ -316,12 +322,67 @@ export class GridUI {
         return this.table;
     }
 
+    /** Width in pixels of each column, by position. */
+    get columnWidths(): number[] {
+        return this.table.columns.map(col => this._columnWidths.get(col.id) ?? DEFAULT_COLUMN_WIDTH);
+    }
+
     /**
-     * Forces recalculation of column widths on next render.
-     * Call this after pasting data that may have changed cell content widths.
+     * Sizes the given columns to their content, or every column when none are
+     * given. Widths change only here and when the user drags a column border.
+     * The caller re-renders.
+     *
+     * Does nothing unless the grid is rendered into a container that is in the
+     * document, because the fonts are read from the rendered cells.
      */
-    recalculateColumnWidths() {
-        this.columnWidths = calculateColumnWidths(this.table);
+    fitColumnWidths(columns?: Iterable<number>) {
+        const fitted = this._measureColumnWidths();
+        if (!fitted) return;
+        for (const c of columns ?? fitted.keys()) {
+            const column = this.table.columns[c];
+            if (column) {
+                this._columnWidths.set(column.id, fitted[c]);
+            }
+        }
+    }
+
+    /**
+     * The width each column needs for its longest text, measured with the fonts
+     * the cells render with. The header row is measured with its own font,
+     * because it is bold. Null when there is no rendered cell to read the fonts
+     * from.
+     */
+    private _measureColumnWidths(): number[] | null {
+        const headerInput = this.container.querySelector('.cell.header-cell .cell-input');
+        const dataInput = this.container.querySelector('.cell:not(.header-cell) .cell-input');
+        if (!(headerInput instanceof HTMLElement) || !(dataInput instanceof HTMLElement)) return null;
+        if (!headerInput.isConnected) return null;
+        const ctx = getMeasureContext();
+        if (!ctx) return null;
+
+        const headerStyle = getComputedStyle(headerInput);
+        const dataStyle = getComputedStyle(dataInput);
+        const padding = parseFloat(dataStyle.paddingLeft) + parseFloat(dataStyle.paddingRight);
+
+        const colCount = getColumnCount(this.table);
+        const textWidths: number[] = new Array(colCount).fill(0);
+
+        ctx.font = canvasFont(headerStyle);
+        for (let c = 0; c < colCount; c++) {
+            textWidths[c] = ctx.measureText(getCell(this.table, 0, c)).width;
+        }
+
+        ctx.font = canvasFont(dataStyle);
+        for (let r = 1; r < getRowCount(this.table); r++) {
+            for (let c = 0; c < colCount; c++) {
+                textWidths[c] = Math.max(textWidths[c], ctx.measureText(getCell(this.table, r, c)).width);
+            }
+        }
+
+        return textWidths.map(text => {
+            const width = Math.ceil(text + padding + FIT_EXTRA_SPACE);
+            return Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, width));
+        });
     }
 
     /**
@@ -329,12 +390,7 @@ export class GridUI {
      */
     render() {
         this.container.innerHTML = '';
-
-        // Calculate column widths only on first render or when column count changes
-        const numCols = getColumnCount(this.table);
-        if (this.columnWidths.length !== numCols) {
-            this.columnWidths = calculateColumnWidths(this.table);
-        }
+        const columnWidths = this.columnWidths;
 
         const table = document.createElement('table');
         table.className = 'mte-grid';
@@ -345,7 +401,7 @@ export class GridUI {
 
         // Set min-width based on column widths to prevent shrinking
         const rowNumberWidth = 52; // Approximate width of row number column
-        const totalWidth = this.columnWidths.reduce((sum, w) => sum + w, 0) + rowNumberWidth;
+        const totalWidth = columnWidths.reduce((sum, w) => sum + w, 0) + rowNumberWidth;
         table.style.minWidth = `${totalWidth}px`;
 
         // Create header row (column headers with letters and alignment)
@@ -376,8 +432,8 @@ export class GridUI {
             th.className = 'col-header';
             th.setAttribute('role', 'columnheader');
             th.setAttribute('data-col', String(c));
-            th.style.width = `${this.columnWidths[c]}px`;
-            th.style.minWidth = `${this.columnWidths[c]}px`;
+            th.style.width = `${columnWidths[c]}px`;
+            th.style.minWidth = `${columnWidths[c]}px`;
 
             const content = document.createElement('div');
             content.className = 'col-header-content';
@@ -461,8 +517,8 @@ export class GridUI {
                 td.setAttribute('data-row', String(r));
                 td.setAttribute('data-col', String(c));
                 td.setAttribute('data-align', this.table.columns[c].alignment);
-                td.style.width = `${this.columnWidths[c]}px`;
-                td.style.minWidth = `${this.columnWidths[c]}px`;
+                td.style.width = `${columnWidths[c]}px`;
+                td.style.minWidth = `${columnWidths[c]}px`;
 
                 if (r === 0) {
                     td.classList.add('header-cell');
@@ -1683,9 +1739,12 @@ export class GridUI {
         if (!this._resizeState) return;
 
         const delta = e.clientX - this._resizeState.startX;
-        const newWidth = Math.max(60, this._resizeState.startWidth + delta);
+        const newWidth = Math.max(MIN_COLUMN_WIDTH, this._resizeState.startWidth + delta);
 
-        this.columnWidths[this._resizeState.col] = newWidth;
+        const column = this.table.columns[this._resizeState.col];
+        if (column) {
+            this._columnWidths.set(column.id, newWidth);
+        }
 
         // Update column header width
         const th = this.container.querySelector(

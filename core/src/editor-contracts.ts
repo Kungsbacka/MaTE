@@ -24,6 +24,8 @@ export interface TableEditorActions {
     deleteSelection?: () => void;
     /** Replace the whole table with a parsed clipboard table. */
     paste?: () => void;
+    /** Size the selected columns (or all columns) to their content. */
+    fitColumns?: () => void;
     /** Flip aligned (padded) Markdown output on/off. */
     toggleAligned?: () => void;
 }

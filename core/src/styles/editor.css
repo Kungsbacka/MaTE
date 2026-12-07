@@ -75,6 +75,7 @@
 .mte-toolbar .toolbar-button.tb-delete  { color: var(--mte-icon-delete); }
 .mte-toolbar .toolbar-button.tb-history { color: var(--mte-icon-tool); }
 .mte-toolbar .toolbar-button.tb-paste   { color: var(--mte-icon-tool); }
+.mte-toolbar .toolbar-button.tb-fit     { color: var(--mte-icon-tool); }
 
 .mte-toolbar .toolbar-button.tb-history:disabled { color: var(--mte-icon-disabled); }
 

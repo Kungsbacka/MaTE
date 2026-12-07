@@ -9,6 +9,13 @@ export type Alignment = 'left' | 'center' | 'right';
 
 export interface Column {
     alignment: Alignment;
+    /**
+     * Identifies the column for the editor's lifetime, so per-column view state
+     * (the grid's widths) follows the column through inserts, deletes, moves and
+     * undo/redo snapshots. Not part of the Markdown and ignored when comparing
+     * tables.
+     */
+    id: number;
 }
 
 export interface TableData {
@@ -17,13 +24,20 @@ export interface TableData {
     dataRows: string[][];
 }
 
+let nextColumnId = 1;
+
+/** Creates a column with a fresh {@link Column.id}. */
+export function newColumn(alignment: Alignment = 'left'): Column {
+    return { alignment, id: nextColumnId++ };
+}
+
 /**
  * Creates a new empty table with the specified dimensions.
  * @param cols - Number of columns
  * @param rows - Number of data rows (excluding header)
  */
 export function createEmptyTable(cols: number = 3, rows: number = 2): TableData {
-    const columns = Array.from({ length: cols }, () => ({ alignment: 'left' as Alignment }));
+    const columns = Array.from({ length: cols }, () => newColumn());
     const headerRow = Array.from({ length: cols }, (_, i) => `Header ${i + 1}`);
     const dataRows = Array.from({ length: rows }, () =>
         Array.from({ length: cols }, () => '')
@@ -41,6 +55,35 @@ export function cloneTable(table: TableData): TableData {
         headerRow: [...table.headerRow],
         dataRows: table.dataRows.map(row => [...row])
     };
+}
+
+/**
+ * Whether two tables have the same content and alignments. Column ids are
+ * ignored, because they are not part of the table.
+ */
+export function tablesEqual(a: TableData, b: TableData): boolean {
+    // Compare header rows
+    if (a.headerRow.length !== b.headerRow.length) return false;
+    for (let i = 0; i < a.headerRow.length; i++) {
+        if (a.headerRow[i] !== b.headerRow[i]) return false;
+    }
+
+    // Compare data rows
+    if (a.dataRows.length !== b.dataRows.length) return false;
+    for (let i = 0; i < a.dataRows.length; i++) {
+        if (a.dataRows[i].length !== b.dataRows[i].length) return false;
+        for (let j = 0; j < a.dataRows[i].length; j++) {
+            if (a.dataRows[i][j] !== b.dataRows[i][j]) return false;
+        }
+    }
+
+    // Compare column alignments
+    if (a.columns.length !== b.columns.length) return false;
+    for (let i = 0; i < a.columns.length; i++) {
+        if (a.columns[i].alignment !== b.columns[i].alignment) return false;
+    }
+
+    return true;
 }
 
 /**
@@ -194,7 +237,7 @@ export function moveRow(table: TableData, dataRowIndex: number, direction: 'up' 
 export function addColumn(table: TableData, position: number, alignment: Alignment = 'left'): void {
     const insertAt = Math.max(0, Math.min(position, table.columns.length));
 
-    table.columns.splice(insertAt, 0, { alignment });
+    table.columns.splice(insertAt, 0, newColumn(alignment));
     table.headerRow.splice(insertAt, 0, '');
     table.dataRows.forEach(row => row.splice(insertAt, 0, ''));
 }

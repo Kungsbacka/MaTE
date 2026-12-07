@@ -4,7 +4,7 @@
  * Parses markdown table syntax into the internal data model.
  */
 
-import { normalizeTable } from './data-model.js';
+import { newColumn, normalizeTable } from './data-model.js';
 import type { TableData } from './data-model.js';
 import type { Alignment } from './data-model.js';
 
@@ -274,7 +274,7 @@ function parseTableLines(lines: string[]): ParseResult {
     }
 
     const table = {
-        columns: alignments.map(alignment => ({ alignment })),
+        columns: alignments.map(alignment => newColumn(alignment)),
         headerRow: headerCells,
         dataRows
     };

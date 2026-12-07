@@ -14,8 +14,9 @@
  */
 
 import { parseTable } from './parser.js';
+import { newColumn } from './data-model.js';
 
-import type { TableData, Alignment } from './data-model.js';
+import type { TableData } from './data-model.js';
 
 // --- Low-level: text → cells (2D array) ------------------------------------
 
@@ -250,7 +251,7 @@ export function cellsToTable(data: string[][]): TableData | null {
         dataRows.push(Array(colCount).fill(''));
     }
 
-    const columns = Array.from({ length: colCount }, () => ({ alignment: 'left' as Alignment }));
+    const columns = Array.from({ length: colCount }, () => newColumn());
 
     return { columns, headerRow, dataRows };
 }

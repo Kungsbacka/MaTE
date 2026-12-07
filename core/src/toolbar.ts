@@ -4,7 +4,7 @@
  * Creates and manages the toolbar with table manipulation buttons.
  *
  * Layout (left → right): pill groups for insert / move / delete / undo-redo /
- * paste, then the icon-only "Aligned" output toggle, a flexible spacer, and a
+ * paste / fit columns, then the icon-only "Aligned" output toggle, a flexible spacer, and a
  * trailing slot for shell-injected controls. The desktop app drops a format
  * `<select>` + Copy button into the trailing slot; the modal adds Save/Cancel +
  * a status indicator; BookStack otherwise leaves the slot empty.
@@ -45,6 +45,7 @@ const ICONS = {
     undo: svgIcon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3"/>'),
     redo: svgIcon('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a5 5 0 0 0-5 5 5 5 0 0 0 5 5h3"/>'),
     paste: svgIcon('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'),
+    fitColumns: svgIcon('<path d="M3 4v16"/><path d="M21 4v16"/><path d="M7 12h10"/><path d="m10 9-3 3 3 3"/><path d="m14 9 3 3-3 3"/>'),
     alignJustify: svgIcon('<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>')
 };
 
@@ -68,7 +69,8 @@ export function createToolbar(actions: TableEditorActions, state: TableEditorSta
         delete: ToolbarAction[];
         history: ToolbarAction[];
         paste: ToolbarAction[];
-    } = { insert: [], move: [], delete: [], history: [], paste: [] };
+        fit: ToolbarAction[];
+    } = { insert: [], move: [], delete: [], history: [], paste: [], fit: [] };
 
     // Insert operations (add rows + columns)
     if (actions.addRowAbove) {
@@ -190,17 +192,27 @@ export function createToolbar(actions: TableEditorActions, state: TableEditorSta
         });
     }
 
+    if (actions.fitColumns) {
+        groups.fit.push({
+            id: 'fitColumns',
+            icon: ICONS.fitColumns,
+            label: t('fitColumns'),
+            action: actions.fitColumns
+        });
+    }
+
     // Each group's buttons get a color class for visual grouping.
     const groupColorClass: Record<keyof typeof groups, string> = {
         insert: 'tb-insert',
         move: 'tb-move',
         delete: 'tb-delete',
         history: 'tb-history',
-        paste: 'tb-paste'
+        paste: 'tb-paste',
+        fit: 'tb-fit'
     };
 
     // Build the toolbar pill groups
-    const groupOrder: Array<keyof typeof groups> = ['insert', 'move', 'delete', 'history', 'paste'];
+    const groupOrder: Array<keyof typeof groups> = ['insert', 'move', 'delete', 'history', 'paste', 'fit'];
 
     groupOrder.forEach(groupName => {
         const groupActions = groups[groupName];

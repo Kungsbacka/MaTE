@@ -54,6 +54,7 @@ const ICONS = {
     undo: icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3"/>'),
     redo: icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a5 5 0 0 0-5 5 5 5 0 0 0 5 5h3"/>'),
     paste: icon('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'),
+    fitColumns: icon('<path d="M3 4v16"/><path d="M21 4v16"/><path d="M7 12h10"/><path d="m10 9-3 3 3 3"/><path d="m14 9 3 3-3 3"/>'),
     alignJustify: icon('<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>'),
     sort: icon('<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>'),
     table: icon('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 3v18"/>'),
@@ -112,6 +113,9 @@ function buildToolbar() {
         ]],
         ['paste', [
             ['paste', 'Paste table', ICONS.paste]
+        ]],
+        ['fit', [
+            ['fitColumns', 'Fit column widths to content (selected columns, or all)', ICONS.fitColumns]
         ]]
     ];
 
