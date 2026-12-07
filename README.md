@@ -169,6 +169,8 @@ change only when you ask for it:
 - The **Fit columns** button fits the selected columns to their content. If no column is
   selected, it fits all columns.
 - You can drag the border of a column header.
+- You can double-click the border of a column header. This fits the column to the left
+  of the border to its content.
 
 A new column gets a default width. The editor window keeps its size when the columns
 change width, and the grid scrolls instead.

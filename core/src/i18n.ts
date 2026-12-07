@@ -36,6 +36,7 @@ const translations: Record<string, TranslationStrings> = {
         // Grid
         'selectAll': 'Select all',
         'selectColumn': 'Select column',
+        'resizeColumn': 'Drag to resize. Double-click to fit to the content.',
         'sortColumn': 'Sort column',
         'sortAscending': 'Sorted ascending (click for descending)',
         'sortDescending': 'Sorted descending (click to clear)',
@@ -90,6 +91,7 @@ const translations: Record<string, TranslationStrings> = {
         // Grid
         'selectAll': 'Markera alla',
         'selectColumn': 'Välj kolumn',
+        'resizeColumn': 'Dra för att ändra bredden. Dubbelklicka för att anpassa efter innehållet.',
         'sortColumn': 'Sortera kolumn',
         'sortAscending': 'Sorterad stigande (klicka för fallande)',
         'sortDescending': 'Sorterad fallande (klicka för att rensa)',

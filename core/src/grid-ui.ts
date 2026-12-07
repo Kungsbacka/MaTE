@@ -477,7 +477,9 @@ export class GridUI {
             const resizeHandle = document.createElement('div');
             resizeHandle.className = 'col-resize-handle';
             resizeHandle.setAttribute('data-col', String(c));
+            resizeHandle.setAttribute('title', t('resizeColumn'));
             resizeHandle.onmousedown = (e) => this._handleResizeStart(e, c);
+            resizeHandle.ondblclick = (e) => this._handleResizeDoubleClick(e, c);
             th.appendChild(resizeHandle);
 
             headerRow.appendChild(th);
@@ -1705,6 +1707,14 @@ export class GridUI {
      */
     isAllSelected(): boolean {
         return this.allSelected;
+    }
+
+    /** Fits the column left of the double-clicked border to its content. */
+    private _handleResizeDoubleClick(e: MouseEvent, colIndex: number) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.fitColumnWidths([colIndex]);
+        this.renderPreservingFocus();
     }
 
     /**

@@ -95,8 +95,9 @@ resize, in-cell keys) ≫ `table-editor-core.ts` 812 > `integration.ts` 447 >
 ### Column widths
 
 Widths are fitted to the content once, when the grid is created. After that only the
-**Fit columns** toolbar button (`TableEditorCore.fitColumns` → `GridUI.fitColumnWidths`)
-and dragging a column border change them. The fit measures the text with canvas
+**Fit columns** toolbar button (`TableEditorCore.fitColumns` → `GridUI.fitColumnWidths`),
+double-clicking a column border (fits the column to its left), and dragging a column
+border change them. The fit measures the text with canvas
 `measureText`, using the computed fonts of a rendered header cell and data cell, plus the
 input's CSS padding and `FIT_EXTRA_SPACE`. For this reason the grid container must be in
 the document before `TableEditorCore.mount()`; otherwise the fit does nothing and every
