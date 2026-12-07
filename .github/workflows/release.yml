@@ -4,7 +4,7 @@ name: Release
 #   - dist/table-editor.js  — the single file pasted into BookStack
 #   - MaTE_<version>_x64_en-US.msi / MaTE_<version>_x64-setup.exe — desktop installers
 #
-# Triggered by pushing a version tag (see RELEASING.md). The release is created as a
+# Triggered by pushing a version tag (see "Releasing" in README.md). The release is created as a
 # DRAFT, so nothing is public until you review and publish it.
 #
 # Can also be run manually from the Actions tab (workflow_dispatch) to check that both

@@ -11,16 +11,26 @@
 > before using it in any production or sensitive environment.
 
 **MaTE** (Markdown Table Editor) is a visual, spreadsheet-like editor for Markdown tables.
-One framework-agnostic core engine (TypeScript, no runtime dependencies, vanilla DOM) is
-consumed by two shells:
+You can use it inside BookStack or as a desktop app.
 
-1. **BookStack integration** — injects an "Edit Table" button + `Ctrl+Alt+T` shortcut into
-   BookStack's Markdown editor (CodeMirror 5 or 6), opens the editor in a modal, and writes
-   the result back into the document. Ships as a single bundled `dist/table-editor.js`.
-2. **Tauri desktop app** — mounts the same engine full-window as a standalone cross-platform
-   desktop app. Data goes in/out via the clipboard (load/copy in Markdown / TSV / HTML).
-   The app asks before it closes if the table has changes. "Paste table" loads new data, so
-   it does not count as a change.
+## Architecture
+
+MaTE has three parts:
+
+- **Core** (`core/`) is the editor itself: the grid, the toolbar, undo/redo, the
+  clipboard and the Markdown parser and serializer. It is written in TypeScript, and it
+  has no runtime dependencies.
+- **BookStack integration** (`bookstack/`) adds an "Edit Table" button and the
+  `Ctrl+Alt+T` shortcut to BookStack's Markdown editor. It opens the core editor in a
+  dialog and writes the result back into the page. The build produces one file,
+  `dist/table-editor.js`, which you paste into BookStack.
+- **Desktop app** (`tauri/`) shows the same core editor in a full window. It is built with
+  Tauri. Data goes in and out through the clipboard, as Markdown, TSV or HTML. The app
+  asks before it closes if the table has changes. "Paste table" loads new data, so it does
+  not count as a change.
+
+Both the BookStack integration and the desktop app use the core directly from the source
+folder. This means that a change in `core/` applies to both of them.
 
 ## Features
 
@@ -28,6 +38,7 @@ consumed by two shells:
 - Add, delete, and move rows and columns
 - Column alignment (left, center, right)
 - Sorting by column
+- Column widths: fit them to the content with a button, or drag a column border
 - Undo/redo support
 - Copy/paste from spreadsheets (Markdown / TSV / HTML)
 - Standalone desktop app (Tauri) in addition to the BookStack integration
@@ -37,25 +48,27 @@ consumed by two shells:
 
 ## Live demo
 
-Try MaTE in the browser — no install: **<https://kungsbacka.github.io/MaTE/>**
+You can try MaTE in the browser without installing anything:
+**<https://kungsbacka.github.io/MaTE/>**
 
-The demo page has a Markdown textarea and an **Edit table** button that opens the editor;
-saving writes clean Markdown back into the box. It runs the same core engine the BookStack
-integration uses. (Source in [`demo/`](demo/); published to GitHub Pages by
-[`.github/workflows/deploy-demo.yml`](.github/workflows/deploy-demo.yml).)
+The demo page has a Markdown text box and an **Edit table** button that opens the editor.
+When you save, the editor writes the Markdown back into the text box. The demo runs the
+same core editor as the BookStack integration. The source is in [`demo/`](demo/), and
+[`.github/workflows/deploy-demo.yml`](.github/workflows/deploy-demo.yml) publishes it to
+GitHub Pages when `core/`, `bookstack/` or `demo/` changes on `master`.
 
 ## Downloads
 
-Every release ships prebuilt files on the
-[Releases page](https://github.com/Kungsbacka/MaTE/releases/latest) - no toolchain
-needed:
+Every release has prebuilt files on the
+[Releases page](https://github.com/Kungsbacka/MaTE/releases/latest). You do not need any
+tools to use them.
 
-- **`table-editor.js`** - the BookStack bundle (see [Installation](#installation) below).
-- **`MaTE_<version>_x64-setup.exe`** - Windows desktop installer.
-- **`MaTE_<version>_x64_en-US.msi`** - the same app as an MSI, for Group Policy / Intune.
+- **`table-editor.js`** is the BookStack bundle (see [Installation](#installation) below).
+- **`MaTE_<version>_x64-setup.exe`** is the Windows installer.
+- **`MaTE_<version>_x64_en-US.msi`** is the same app as an MSI, for Group Policy or Intune.
 
-The installers are unsigned, so Windows SmartScreen warns on first run; choose
-**More info**, then **Run anyway**. Maintainers: see [RELEASING.md](RELEASING.md).
+The installers are not signed, so Windows SmartScreen warns the first time someone runs
+one. Choose **More info**, then **Run anyway**.
 
 ## Installation
 
@@ -63,16 +76,16 @@ The installers are unsigned, so Windows SmartScreen warns on first run; choose
 
 This method embeds the entire table editor directly in BookStack's settings.
 
-1. Get `table-editor.js` - either download it from the
-   [latest release](https://github.com/Kungsbacka/MaTE/releases/latest), or build it
-   yourself:
+1. Get `table-editor.js`. You can download it from the
+   [latest release](https://github.com/Kungsbacka/MaTE/releases/latest), or you can build
+   it yourself:
 
    ```bash
    npm install
    npm run build
    ```
 
-2. In BookStack, go to **Settings > Customization**
+2. In BookStack, go to **Settings > Customization**.
 
 3. In the **Custom HTML Head Content** field, paste:
 
@@ -82,13 +95,14 @@ This method embeds the entire table editor directly in BookStack's settings.
    </script>
    ```
 
-4. Open `dist/table-editor.js`, copy the entire contents, and paste it between the `<script>` tags
+4. Open `dist/table-editor.js`, copy the entire contents, and paste it between the
+   `<script>` tags.
 
-5. Click **Save Settings**
+5. Click **Save Settings**.
 
 ### Option 2: External Files (Recommended for Updates)
 
-This method uploads files to your server, making updates easier.
+This method uploads the file to your server, so an update only replaces one file.
 
 1. Build the project:
 
@@ -101,22 +115,22 @@ This method uploads files to your server, making updates easier.
    - `/public/custom/table-editor.js`
    - `/public/table-editor/table-editor.js`
 
-3. In BookStack, go to **Settings > Customization** and add to **Custom HTML Head Content**:
+3. In BookStack, go to **Settings > Customization** and add this to **Custom HTML Head
+   Content**:
 
    ```html
    <script src="/custom/table-editor.js" defer></script>
    ```
 
-   Adjust the path to match where you uploaded the file.
+   Change the path to match where you uploaded the file.
 
 ### Option 3: BookStack Theme (Advanced)
 
-If you use a custom BookStack theme, you can integrate the table editor properly.
+If you use a custom BookStack theme, you can load the table editor from the theme.
 
-1. Copy the built files to your theme directory:
+1. Copy the built file to your theme directory:
 
-   ```ter
-   xt
+   ```text
    /themes/your-theme/
    ├── table-editor.js
    └── functions.php (or add to existing)
@@ -146,6 +160,18 @@ If your cursor is not inside a table, the editor will create a new 3-column, 2-r
 ### Editing an Existing Table
 
 Position your cursor inside a markdown table, click the table button or press `Ctrl+Alt+T`, edit visually, and click Save.
+
+### Column Widths
+
+When the editor opens, it fits the column widths to the content. After that, the widths
+change only when you ask for it:
+
+- The **Fit columns** button fits the selected columns to their content. If no column is
+  selected, it fits all columns.
+- You can drag the border of a column header.
+
+A new column gets a default width. The editor window keeps its size when the columns
+change width, and the grid scrolls instead.
 
 ### Keyboard Shortcuts
 
@@ -206,7 +232,9 @@ The editor waits for CodeMirror to load. Check the browser console for:
 - `[TableEditor] CodeMirror instance not found` - Editor not detected
 - `[TableEditor] Timed out waiting for CodeMirror` - Editor took too long to load
 
-If CodeMirror isn't detected, BookStack may have changed its structure. Open an issue with your BookStack version.
+If CodeMirror isn't detected, BookStack may have changed its structure. See
+[Debugging in BookStack](#debugging-in-bookstack) below. If you cannot fix it, open an
+issue with your BookStack version.
 
 ### Styles look wrong
 
@@ -230,106 +258,12 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 ```
 
-## Development
-
-### Setup
-
-```bash
-npm install
-```
-
-### Development Server
-
-```bash
-npm run dev
-```
-
-This builds the demo and serves it locally; open the printed URL to exercise the editor
-interactively (see [`demo/`](demo/)). To build the demo without serving, run
-`npm run build:demo`.
-
-### Build
-
-```bash
-npm run build
-```
-
-### Watch Mode
-
-```bash
-npm run build:watch
-```
-
-### Desktop App (Tauri)
-
-Prebuilt Windows installers are attached to every
-[release](https://github.com/Kungsbacka/MaTE/releases/latest). To build it yourself, the
-app lives in `tauri/` and requires the Rust + Tauri CLI toolchain. From the `tauri/`
-directory:
-
-```bash
-cargo tauri dev     # run in development
-cargo tauri build   # produce a release build
-```
-
-Either command runs `tauri/frontend/build.js` automatically (via Tauri's
-`beforeDevCommand` / `beforeBuildCommand`) to bundle the web frontend before launching the
-Rust shell.
-
-## Project Structure
-
-The project is organized into five parts, each in its own top-level folder, sharing one
-root `package.json` and `tsconfig.json`:
-
-```text
-table-editor/
-├── core/                  # 1. Core table editor (framework-agnostic)
-│   └── src/
-│       ├── index.ts             #    Public API + modal editor shell (TableEditor)
-│       ├── table-editor-core.ts #    Shared editing engine, shell-agnostic
-│       │                        #    (grid + undo + clipboard + keyboard + row/col ops)
-│       ├── data-model.ts        #    Table data structure + operations
-│       ├── parser.ts            #    Markdown → data model (cursor/document parsing)
-│       ├── serializer.ts        #    Data model → Markdown
-│       ├── modal.ts             #    Modal dialog shell
-│       ├── grid-ui.ts           #    Editable grid
-│       ├── toolbar.ts           #    Toolbar buttons
-│       ├── keyboard.ts          #    Keyboard handling
-│       ├── undo.ts              #    Undo/redo
-│       ├── clipboard.ts         #    Clipboard transport (read/write text + HTML)
-│       ├── range-clipboard.ts   #    Cell-range copy/cut/paste handler
-│       ├── table-clipboard.ts   #    Whole-table load/copy
-│       ├── table-parse.ts       #    Text → data model (Markdown / TSV / HTML)
-│       ├── table-serialize.ts   #    Data model → text (Markdown / TSV / HTML)
-│       ├── editor-contracts.ts  #    UI interaction contracts (toolbar/keyboard actions + state)
-│       ├── i18n.ts              #    Translations
-│       └── styles/              #    Shared CSS: tokens.css (theme) + editor.css (grid/toolbar)
-├── bookstack/             # 2. BookStack integration + build tooling
-│   ├── src/
-│   │   ├── bookstack-entry.ts  # IIFE entry for BookStack
-│   │   ├── integration.ts      # CodeMirror integration
-│   │   └── styles/             # BookStack-only CSS: styles.css (entry + reskin) + modal.css
-│   └── build.js           #    Builds dist/table-editor.js (+ harness bundle)
-├── tauri/                 # 3. Desktop app: full-window editor built on the core engine
-│   ├── frontend/          #    app.ts (TableApp) mounts TableEditorCore + clipboard controls;
-│   │                      #    own styles.css + app.css (independent of BookStack)
-│   ├── src-tauri/         #    Rust shell (lib.rs, tauri.conf.json, capabilities, icons)
-│   └── README.md
-├── demo/                  # 4. Live demo (GitHub Pages): index.html + demo.ts + build.js
-├── test/                  # 5. Test strategy (TESTING.md) — no suite written yet
-├── dist/                  # Built files (shared output)
-└── package.json
-```
-
-`bookstack` and `tauri` both consume `core` via relative imports, so they always track the
-core source. Build with `npm run build` (runs `bookstack/build.js`).
-
 ## API
 
 ### Using as a Module
 
 ```javascript
-import { TableEditor, editTable, createTable } from './src/index.js';
+import { TableEditor, editTable, createTable } from './core/src/index.js';
 
 // Edit a markdown table
 const result = await editTable(markdownString, { darkTheme: false });
@@ -353,16 +287,224 @@ const editor = new MarkdownTableEditor.TableEditor();
 const result = await editor.createTable(3, 2);
 ```
 
-## Build Output
+## Development
 
-`npm run build` emits one file into `dist/`:
+### Setup
 
-- `table-editor.js` — the BookStack bundle (IIFE, global `MarkdownTableEditor`, minified, CSS
-  inlined). This is the single file you paste into BookStack.
+You need Node.js. The CI uses version 22. Install the development dependencies (esbuild
+and TypeScript):
 
-There is no separate CSS file — the editor's styles are inlined into the JS bundle and injected
-into the page at runtime. (`npm run build:demo` separately emits the live demo into
-`demo/dist/`.)
+```bash
+npm install
+```
+
+The desktop app also needs the Rust toolchain and the Tauri CLI. See
+[Desktop app](#desktop-app).
+
+### Commands
+
+| Command | What it does |
+| ------- | ------------ |
+| `npm run typecheck` | Checks the types of all TypeScript code (`tsc --noEmit`, strict). |
+| `npm run build` | Builds the BookStack bundle `dist/table-editor.js` (minified, CSS included). |
+| `npm run build:watch` | Rebuilds the bundle on every change. The output is not minified and has a source map. |
+| `npm run build:demo` | Builds the live demo into `demo/dist/`. |
+| `npm run dev` | Builds the demo and serves it locally. Open the URL that it prints. |
+
+There is no separate CSS file. The build puts the styles into the JavaScript bundle, and
+the bundle adds them to the page when it loads. `dist/` and `demo/dist/` are build output,
+so git ignores them.
+
+### Debugging
+
+- **Core editor in a browser:** run `npm run dev` and open the printed URL. The demo uses
+  the same editor as BookStack, so most problems show up there too. The demo is minified,
+  so use the browser's "pretty print" in DevTools when you step through the code.
+- **BookStack bundle:** run `npm run build:watch`. It writes an unminified
+  `dist/table-editor.js` and `dist/table-editor.js.map`. Load them in a test BookStack
+  with [Option 2](#option-2-external-files-recommended-for-updates), so that you can
+  replace the file without editing the settings.
+- **Desktop app:** run `cargo tauri dev` from `tauri/`. A development build has DevTools.
+  Right-click in the window and choose **Inspect**, or press `Ctrl+Shift+I`. The frontend
+  bundle is not minified and has an inline source map.
+
+#### Debugging in BookStack
+
+If the editor button is missing on a BookStack edit page, open DevTools on that page:
+
+1. In the Console, set the execution context to the **top** frame. The preview pane is a
+   sandboxed `about:blank` iframe, and it blocks scripts that you paste.
+2. Run `!!window.bookstackTableEditor`. The result `false` means that the editor did not
+   find CodeMirror.
+3. Run `!!window.mdEditorView`. Modern BookStack (CodeMirror 6) exposes the editor here,
+   and MaTE looks for it first. If it is `false`, BookStack has changed how it exposes the
+   editor, and `getCodeMirrorInstance()` in `bookstack/src/integration.ts` must be
+   updated.
+
+The type check and the build cannot find this kind of problem, because it depends on the
+live BookStack page.
+
+### Desktop app
+
+The desktop app is in `tauri/`. Its web frontend is in `tauri/frontend/`, and the Rust
+shell is in `tauri/src-tauri/`.
+
+1. Install the [Rust toolchain](https://www.rust-lang.org/tools/install).
+2. Install the Tauri CLI:
+
+   ```bash
+   cargo install tauri-cli
+   ```
+
+3. From the `tauri/` folder, run the app or build it:
+
+   ```bash
+   cargo tauri dev     # run in development
+   cargo tauri build   # produce a release build
+   ```
+
+Both commands run `tauri/frontend/build.js` first, so the web frontend is always rebuilt
+before the app starts.
+
+### Tests
+
+There is no automated test suite yet. This means that every change must be checked in
+this way:
+
+1. Run `npm run typecheck` and `npm run build`. The CI workflow
+   ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same two commands on
+   every push and pull request.
+2. Try the change by hand in the demo (`npm run dev`).
+3. Before a release, also test the desktop installer and the bundle in a test BookStack
+   (see [Releasing](#releasing)).
+
+The plan for an automated suite (Vitest, core first) is in [CLAUDE.md](CLAUDE.md).
+
+## Releasing
+
+GitHub Actions builds every release
+([`.github/workflows/release.yml`](.github/workflows/release.yml)). You do not upload any
+files by hand, and you need no local tools. A release has three files:
+
+| File | What it is |
+| ---- | ---------- |
+| `table-editor.js` | The file that you paste into BookStack's Custom HTML Head. |
+| `MaTE_<version>_x64_en-US.msi` | Windows installer, MSI. Use it for Group Policy or Intune. |
+| `MaTE_<version>_x64-setup.exe` | Windows installer, NSIS. Give this one to a person. |
+
+### 1. Change the version
+
+Three files contain the version:
+
+| File | Field |
+| ---- | ----- |
+| `tauri/src-tauri/tauri.conf.json` | `"version"` |
+| `tauri/src-tauri/Cargo.toml` | `version` under `[package]` |
+| `package.json` | `"version"` |
+
+The two files under `tauri/src-tauri/` set the installer file names and the version in
+Windows "Programs and Features". For this reason, the workflow stops if they do not match
+the tag. `package.json` is not part of any release file, but keep it the same.
+
+Use a plain `MAJOR.MINOR.PATCH` number without `v`. Only the tag has the `v`. A change to
+`Cargo.toml` also changes `Cargo.lock`, so commit that file too:
+
+```bash
+git add -A && git commit -m "Release 1.0.0" && git push
+```
+
+Wait until CI has passed on that commit before you create the tag.
+
+### 2. Create and push the tag
+
+The tag starts the release. It must be the version with a `v` in front:
+
+```bash
+git tag -a v1.0.0 -m "MaTE 1.0.0" && git push origin v1.0.0
+```
+
+`-a` creates an *annotated* tag, which records who created it and when. A tag that does
+not start with `v` does not start a release.
+
+### 3. Wait for the build
+
+Follow the build on the repository's **Actions** tab, under **Release**. Four jobs run:
+
+1. **verify-version** checks the tag against the version files. It takes a few seconds.
+2. **BookStack bundle** checks the types and builds `dist/table-editor.js`. It takes about
+   1 minute.
+3. **Windows installers** builds the Tauri app on a Windows machine. The first time it
+   takes 10–15 minutes. Later runs are faster, because the Rust build and the Tauri CLI
+   are cached.
+4. **Draft GitHub release** collects the three files and creates the release.
+
+If a job fails, nothing is published. Fix the problem and read
+[Run a release again](#run-a-release-again) below.
+
+### 4. Publish the draft
+
+The workflow creates the release as a **draft**. Only you can see a draft, so nothing is
+announced before you publish it. To publish:
+
+1. Open the repository's **Releases** page
+   (<https://github.com/Kungsbacka/MaTE/releases>).
+2. The draft is at the top and is marked `Draft`. Open it and click **Edit** (the pencil
+   icon).
+3. Check that the three files are attached at the bottom.
+4. GitHub generated the release notes from the commits since the last tag. Edit them,
+   because people read them as the list of changes. A short paragraph above the generated
+   list that says what changed for users is helpful.
+5. Leave **Set as the latest release** selected.
+6. Click **Publish release**.
+
+After this, the files have fixed public download addresses, and `.../releases/latest`
+points to this release.
+
+### 5. Check the release
+
+Download the `.exe` and install it on a Windows computer. Paste `table-editor.js` into a
+test BookStack. There are no automated tests, so this manual check is the only check
+between a tag and your users.
+
+### The installers are not signed
+
+MaTE is not code-signed. For this reason, Windows SmartScreen warns the first person who
+runs the installer. The message is "Windows protected your PC", and the button to continue
+is under **More info → Run anyway**. This is expected, and it does not mean that the build
+is broken. The warning becomes less common when more people download the same file. A
+code-signing certificate removes it completely (see Tauri's
+[Windows code signing guide](https://v2.tauri.app/distribute/sign/windows/)).
+
+Tell users to expect the warning. Otherwise they will think that the download is broken.
+
+### Run a release again
+
+You can run the workflow again on the same tag. It replaces the files on the existing
+draft and does not fail. On the Actions tab, open the failed run and click **Re-run failed
+jobs**.
+
+If you must change the *code* for a version that you have tagged but **not yet
+published**, move the tag:
+
+```bash
+git tag -d v1.0.0 && git push origin :refs/tags/v1.0.0   # delete locally and on GitHub
+# ...commit the fix...
+git tag -a v1.0.0 -m "MaTE 1.0.0" && git push origin v1.0.0
+```
+
+After that, delete the old draft on the Releases page, because the workflow does not
+replace it.
+
+**Never move a tag that is already published.** People can have downloaded that version,
+and the tag is the only record of what they got. Release `v1.0.1` instead.
+
+### Build without a release
+
+You can check that both builds work without publishing anything. On the Actions tab,
+choose **Release** → **Run workflow**. When you run it from a branch, it builds both sets
+of files, skips the version check, and creates no release. You can download the files at
+the bottom of the run summary, under **Artifacts**. This is useful when you want to test
+an installer before you choose a version number.
 
 ## License
 

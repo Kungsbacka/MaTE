@@ -1,7 +1,7 @@
 name: CI
 
 # Type-checks and builds the bundle on every push and pull request.
-# There is no test suite yet — see test/TESTING.md for the plan. Once it lands,
+# There is no test suite yet — see the test plan in CLAUDE.md. Once it lands,
 # add `npm run test` as a step here.
 
 on:
